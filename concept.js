@@ -1,21 +1,32 @@
 import * as T from './vendor/three.module.js';
 export function mount(kind,scrollDriven=true){
 const host=document.querySelector('#model');let renderer;try{renderer=new T.WebGLRenderer({antialias:true,alpha:true});}catch(e){host.innerHTML='<img src="rocket-fallback.svg" alt="Rocket graphic" style="width:100%;height:100%;object-fit:contain">';document.querySelector('.exploration').style.height='100svh';return;}
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.85;host.append(renderer.domElement);const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.1,100);camera.position.set(0,0,23);scene.add(new T.HemisphereLight(0xe4e8ee,0x131820,.8));for(const [x,y,z,p] of [[-7,8,8,45],[7,1,3,18],[-3,-5,-3,40]]){const l=new T.PointLight(0xffffff,p,0,1);l.position.set(x,y,z);scene.add(l);}
-const pearl=new T.MeshStandardMaterial({color:0xc4c9ce,metalness:.42,roughness:.44}),dark=new T.MeshStandardMaterial({color:0x242a31,metalness:.4,roughness:.48}),edge=new T.MeshStandardMaterial({color:0x797f88,metalness:.85,roughness:.22});const rocket=new T.Group();scene.add(rocket);const modules=[];
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.append(renderer.domElement);const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.1,100);camera.position.set(0,0,23);scene.add(new T.HemisphereLight(0xe4e8ee,0x131820,.8));for(const [x,y,z,p] of [[-7,8,8,45],[7,1,3,18],[-3,-5,-3,40]]){const l=new T.PointLight(0xffffff,p,0,1);l.position.set(x,y,z);scene.add(l);}
+const pearl=new T.MeshStandardMaterial({color:0xe0e6e7,metalness:.30,roughness:.32}),dark=new T.MeshStandardMaterial({color:0x243342,metalness:.48,roughness:.35}),edge=new T.MeshStandardMaterial({color:0x797f88,metalness:.85,roughness:.22});const rocket=new T.Group();scene.add(rocket);const modules=[];
 function cylinder(g,r1,r2,h,y,mat=pearl){const m=new T.Mesh(new T.CylinderGeometry(r1,r2,h,80),mat);m.position.y=y;g.add(m);return m;}function module(y){const g=new T.Group();g.position.y=y;g.userData.base=y;rocket.add(g);modules.push(g);return g;}
 const radius=kind==='suborbital'?.43:.49,nose=module(3.0),points=[];for(let i=0;i<=40;i++){const t=i/40;points.push(new T.Vector2(Math.sqrt(Math.pow((1.7*1.7+radius*radius)/(2*radius),2)-Math.pow(t*1.7,2))+radius-(1.7*1.7+radius*radius)/(2*radius),t*1.7));}nose.add(new T.Mesh(new T.LatheGeometry(points,96),pearl));cylinder(nose,radius-.004,radius-.004,.025,.012,edge);
 const upper=module(1.55);cylinder(upper,radius,radius,2.9,0);cylinder(upper,radius+.001,radius+.001,.018,1.42,edge);cylinder(upper,radius+.001,radius+.001,.018,-1.42,edge);const join=module(-.31);cylinder(join,radius,.49,.82,0,dark);cylinder(join,radius+.015,radius+.015,.07,.38,edge);cylinder(join,.505,.505,.07,-.38,edge);const booster=module(-2.47);cylinder(booster,.49,.49,3.5,0);cylinder(booster,.49,.42,.45,-1.95,dark);cylinder(booster,.24,.33,.28,-2.28,edge);cylinder(booster,.491,.491,.025,1.70,edge);
 const shape=new T.Shape();shape.moveTo(.47,-.55);shape.lineTo(1.04,-1.72);shape.lineTo(1.04,-2.12);shape.lineTo(.47,-1.74);shape.closePath();const fg=new T.ExtrudeGeometry(shape,{depth:.065,bevelEnabled:true,bevelThickness:.02,bevelSize:.02,bevelSegments:2,steps:1});fg.translate(0,0,-.0325);for(let i=0;i<4;i++){const fin=new T.Mesh(fg,dark);fin.rotation.y=i*Math.PI/2;booster.add(fin);}
 // Purpose-built illustration; no printable CAD is loaded or modified.
 // Transparent ink decal avoids a mismatched rectangular patch on the body.
-const label=document.createElement('canvas');label.width=512;label.height=2048;
-const ctx=label.getContext('2d');ctx.fillStyle='#303740';ctx.textAlign='center';ctx.font='58px Arial';
-[...'astraL'].forEach((c,i)=>ctx.fillText(c,256,460+i*120));
-ctx.font='23px Arial';ctx.fillText(kind==='suborbital'?'03':kind==='high-altitude'?'02':'01',256,1500);
-const texture=new T.CanvasTexture(label);texture.colorSpace=T.SRGBColorSpace;
-const badge=new T.Mesh(new T.CylinderGeometry(.492,.492,2.65,48,1,true,-.30,.60),new T.MeshStandardMaterial({map:texture,transparent:true,depthWrite:false,roughness:.55,polygonOffset:true,polygonOffsetFactor:-1}));
-badge.position.y=.08;booster.add(badge);
+// Wrap a transparent, high-resolution livery around each rotating airframe.
+const accentHex={'demonstrator':'#ff854e','high-altitude':'#56dfcf','suborbital':'#adc0ff'}[kind];
+const accent=new T.MeshStandardMaterial({color:accentHex,metalness:.18,roughness:.38});
+function livery(group,r,h,y,serial){
+ const art=document.createElement('canvas');art.width=2048;art.height=1536;
+ const c=art.getContext('2d');
+ for(const x of [512,1536]){
+  c.save();c.translate(x,768);c.rotate(-Math.PI/2);
+  c.fillStyle='#172736';c.font='bold 83px Arial';c.textAlign='center';
+  c.fillText('AstraLaunch',0,0);
+  c.fillStyle='#354956';c.font='32px monospace';c.fillText(serial,0,56);c.restore();
+ }
+ const map=new T.CanvasTexture(art);map.colorSpace=T.SRGBColorSpace;
+ const ink=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+ const sleeve=new T.Mesh(new T.CylinderGeometry(r+.003,r+.003,h,96,1,true),ink);
+ sleeve.rotation.y=-Math.PI/2+.35;sleeve.position.y=y;group.add(sleeve);
+}
+function stripe(g,r,y,width,mat){cylinder(g,r+.004,r+.004,width,y,mat);}
 if(kind!=='suborbital'){join.children.forEach(m=>m.material=pearl);}
 // Fine panel lines and restrained fasteners give scale without adding fictional mechanisms.
 for(const g of [upper,booster]){
@@ -31,10 +42,12 @@ if(kind==='demonstrator'){
  rocket.clear();
  const sections=[[-2.4,2.0],[-.8,1.2],[.65,1.7],[2.0,1.0]];
  for(const [y,h] of sections){const g=new T.Group();g.position.y=y;g.userData.base=y;rocket.add(g);assembly.push(g);cylinder(g,.57,.57,h,0);cylinder(g,.60,.60,.08,-h/2+.04,edge);}
- const tip=new T.Group();tip.position.y=2.5;tip.userData.base=2.5;rocket.add(tip);assembly.push(tip);tip.add(new T.Mesh(new T.ConeGeometry(.57,1.45,80).translate(0,.725,0),pearl));
+ const tip=module(2.5);assembly.push(tip);
+ const crown=Array.from({length:49},(_,i)=>{const t=i/48;return new T.Vector2(.57*(1-t*t),1.45*t);});
+ tip.add(new T.Mesh(new T.LatheGeometry(crown,96),pearl));
  cylinder(assembly[0],.57,.35,.55,-1.275);cylinder(assembly[0],.36,.36,.18,-1.64,edge);
  const outline=new T.Shape();outline.moveTo(.55,.7);outline.lineTo(1.5,-.45);outline.lineTo(1.5,-1.1);outline.lineTo(.55,-.9);outline.closePath();
- const geom=new T.ExtrudeGeometry(outline,{depth:.07,bevelEnabled:false});geom.translate(0,0,-.035);
+ const geom=new T.ExtrudeGeometry(outline,{depth:.055,bevelEnabled:true,bevelSize:.025,bevelThickness:.018,bevelSegments:3});geom.translate(0,0,-.0275);
  for(let i=0;i<4;i++){const fin=new T.Mesh(geom,pearl);fin.rotation.y=i*Math.PI/2;assembly[0].add(fin);}
 }
 
@@ -99,10 +112,22 @@ if(kind==='suborbital'){
  const finGeometry=new T.ExtrudeGeometry(finShape,{depth:.055,bevelEnabled:true,bevelThickness:.012,bevelSize:.015,bevelSegments:3,steps:1});
  finGeometry.translate(0,0,-.0275);
  for(let i=0;i<4;i++){const fin=new T.Mesh(finGeometry,edge);fin.rotation.y=i*Math.PI/2;booster.add(fin);}
- const lettering=new T.Mesh(new T.CylinderGeometry(.622,.622,2.65,48,1,true,-.30,.60),badge.material);
- lettering.position.y=.03;booster.add(lettering);
+
 }
 
+// Keep every marking on its parent section when the view separates.
+if(kind==='demonstrator'){
+ livery(assembly[2],.57,1.56,0,'AL / 01');
+ stripe(assembly[1],.57,.40,.23,dark);stripe(assembly[1],.57,.20,.065,accent);
+ for(const m of assembly[0].children)if(m.geometry?.type==='ExtrudeGeometry')m.material=dark;
+}else{
+ const two=kind==='suborbital', r=two?.62:.49;
+ livery(booster,r,2.7,-.06,two?'AL / 03':'AL / 02');
+ stripe(booster,r,1.43,.27,dark);stripe(booster,r,1.21,.075,accent);
+ const shoulder=two?upperModules[2]:upper;
+ stripe(shoulder,radius,two?.21:1.16,.055,accent);
+}
+const rim=new T.DirectionalLight(0xa3caec,1.7);rim.position.set(3,4,-4);scene.add(rim);
 const stars=new Float32Array(270);for(let i=0;i<90;i++){stars[i*3]=Math.sin(i*127.1)*22;stars[i*3+1]=Math.cos(i*311.7)*14;stars[i*3+2]=-8-Math.abs(Math.sin(i))*15;}const sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(stars,3));scene.add(new T.Points(sg,new T.PointsMaterial({color:0x858a97,size:.015,transparent:true,opacity:.6})));
 const area=document.querySelector('.exploration'),hero=document.querySelector('#hero-copy'),title=document.querySelector('.breakdown-title'),labels=[...document.querySelectorAll('.callouts article')],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;let current=0,mobile=false;function resize(){const w=host.clientWidth,h=host.clientHeight;mobile=w<760;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();addEventListener('resize',resize);
 function frame(){requestAnimationFrame(frame);if(!scrollDriven){
